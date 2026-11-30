@@ -1,0 +1,15 @@
+【蚂蚁 BMS 驾驶胶囊 · 桌面安装说明】
+
+一、直接安装到电脑桌面（Windows / macOS，无需编译）：
+1. 解压本压缩包后，在文件夹内打开终端运行：
+   python3 -m http.server 8080
+2. 用 Chrome 或 Edge 打开 http://localhost:8080
+3. 点击地址栏右侧的「安装（+）」图标，即可将它作为独立窗口 APP 安装到桌面与启动台。
+
+二、安装到手机桌面（iPhone / Android）：
+1. 将解压后的文件部署到任意 HTTPS 静态托管（如 GitHub Pages、Cloudflare Pages 或 Vercel）。
+2. iPhone 用 Safari 打开网址 -> 点击底部「分享」按钮 -> 选择「添加到主屏幕」。
+3. Android 用 Chrome / Edge 打开网址 -> 右上角菜单 ->「安装应用 / 添加到主屏幕」。
+
+三、如需打包为原生 Android APK（连接真实蓝牙保护板）：
+- 使用 Capacitor（https://capacitorjs.com/）将本目录包裹为 Android 工程，并接入 `@capacitor-community/bluetooth-le` 读取蚂蚁 BMS 蓝牙特征值即可。

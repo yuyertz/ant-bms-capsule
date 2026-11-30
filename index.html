@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="蚂蚁BMS胶囊" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#000000" />
+  <title>蚂蚁 BMS · 驾驶胶囊悬浮窗 (Apple Style)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Display"', '"SF Pro Text"', '"PingFang SC"', '"Helvetica Neue"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            ios: {
+              bgDark: '#000000',
+              cardDark: '#1C1C1E',
+              elevatedDark: '#2C2C2E',
+              bgLight: '#F2F2F7',
+              cardLight: '#FFFFFF',
+              green: '#30D158',
+              blue: '#0A84FF',
+              orange: '#FF9F0A',
+              red: '#FF453A',
+              purple: '#BF5AF2',
+              teal: '#64D2FF',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --spring: cubic-bezier(0.32, 0.72, 0, 1);
+      --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", Inter, sans-serif;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Apple Frosted Glass */
+    .glass-dark {
+      background: rgba(28, 28, 30, 0.74);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .glass-light {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    /* Dynamic Island Morphing */
+    .dynamic-island {
+      transition: width 0.48s var(--bounce), height 0.48s var(--bounce), border-radius 0.45s var(--spring), background-color 0.3s ease, box-shadow 0.35s ease, transform 0.25s var(--spring);
+      will-change: width, height, border-radius, transform;
+    }
+    .dynamic-island:active {
+      transform: scale(0.975);
+    }
+    /* iOS Toggle Switch */
+    .ios-switch {
+      position: relative;
+      width: 51px;
+      height: 31px;
+      border-radius: 999px;
+      transition: background-color 0.25s var(--spring);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ios-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.18), 0 1px 1px rgba(0,0,0,0.12);
+      transition: transform 0.28s var(--bounce);
+    }
+    .ios-switch.on {
+      background-color: #30D158;
+    }
+    .ios-switch.on::after {
+      transform: translateX(20px);
+    }
+    .ios-switch.off {
+      background-color: rgba(120, 120, 128, 0.36);
+    }
+    /* Custom subtle scrollbar */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Pulse ring for alerts and balancing */
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(255, 69, 58, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0); }
+    }
+    .alert-glow {
+      animation: pulse-ring 1.6s infinite;
+    }
+    @keyframes balance-pulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+    .balance-dot {
+      animation: balance-pulse 1.2s ease-in-out infinite;
+    }
+    /* Map grid animation for navigation backdrop */
+    .nav-road {
+      stroke-dasharray: 12 8;
+      animation: dash 1.5s linear infinite;
+    }
+    @keyframes dash {
+      to { stroke-dashoffset: -20; }
+    }
+    /* Draggable floating capsule cursor */
+    .draggable-pip {
+      touch-action: none;
+      cursor: grab;
+    }
+    .draggable-pip:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0B0F] text-white transition-colors duration-300 selection:bg-blue-500/30">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-black/75 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#30D158] to-[#0A84FF] shadow-lg shadow-emerald-500/20">
+          <i data-lucide="zap" class="h-5 w-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-semibold tracking-tight text-white sm:text-lg">蚂蚁 BMS · 驾驶胶囊</h1>
+            <span class="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">iOS 灵动岛风格</span>
+          </div>
+          <p class="hidden text-xs text-zinc-400 sm:block">ANT BMS Smart Telemetry &amp; Dynamic Island Floating HUD</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- BLE Status Badge -->
+        <button id="btn-ble-toggle" class="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:bg-white/10">
+          <span id="ble-dot" class="h-2 w-2 rounded-full bg-[#30D158]"></span>
+          <span id="ble-text">ANT-20S 已连接</span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="btn-theme-toggle" title="切换深色/浅色外观" class="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-300 transition hover:bg-white/10">
+          <i id="theme-icon" data-lucide="moon" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Left = iPhone / Driving HUD Simulator, Right = Studio & Live Telemetry -->
+  <main class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12 lg:items-start">
+
+    <!-- LEFT COLUMN: Interactive iPhone 16 Pro / Car-Mount Simulator (5 cols on lg) -->
+    <section class="flex flex-col items-center lg:col-span-5">
+      <!-- Capsule Mode Quick Selector -->
+      <div class="mb-4 flex w-full max-w-[390px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#1C1C1E] p-2">
+        <span class="pl-2 text-xs font-medium text-zinc-400">胶囊形态</span>
+        <div class="flex gap-1">
+          <button data-capsule-mode="compact" class="capsule-mode-btn rounded-xl px-2.5 py-1 text-xs font-medium transition">极简</button>
+          <button data-capsule-mode="driving" class="capsule-mode-btn rounded-xl px-2.5 py-1 text-xs font-medium transition">驾驶</button>
+          <button data-capsule-mode="charging" class="capsule-mode-btn rounded-xl px-2.5 py-1 text-xs font-medium transition">充电</button>
+          <button data-capsule-mode="alert" class="capsule-mode-btn rounded-xl px-2.5 py-1 text-xs font-medium transition">告警</button>
+        </div>
+      </div>
+
+      <!-- iPhone Bezel -->
+      <div id="phone-frame" class="relative h-[760px] w-full max-w-[390px] overflow-hidden rounded-[52px] border-[8px] border-[#2C2C2E] bg-black shadow-[0_30px_80px_rgba(0,0,0,0.75)] ring-1 ring-white/15 transition-colors duration-300">
+
+        <!-- Dynamic Background Layer (Nav Map / Lock Screen / App Home) -->
+        <div id="phone-backdrop" class="absolute inset-0 transition-opacity duration-500">
+          <!-- Navigation Map SVG Backdrop -->
+          <div id="bg-nav" class="absolute inset-0 bg-[#0D131F]">
+            <svg class="h-full w-full opacity-55" viewBox="0 0 390 760" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- City Blocks -->
+              <rect x="20" y="90" width="95" height="110" rx="14" fill="#172030"/>
+              <rect x="135" y="90" width="110" height="80" rx="14" fill="#172030"/>
+              <rect x="265" y="90" width="105" height="130" rx="14" fill="#172030"/>
+              <rect x="20" y="220" width="95" height="140" rx="14" fill="#172030"/>
+              <rect x="135" y="190" width="110" height="150" rx="14" fill="#172030"/>
+              <rect x="265" y="240" width="105" height="120" rx="14" fill="#172030"/>
+              <rect x="20" y="380" width="140" height="120" rx="14" fill="#172030"/>
+              <rect x="180" y="380" width="190" height="120" rx="14" fill="#172030"/>
+              <rect x="20" y="520" width="350" height="130" rx="14" fill="#172030"/>
+              <!-- Roads -->
+              <path d="M125 0V760M255 0V760M0 365H390M0 510H390" stroke="#1E293B" stroke-width="14"/>
+              <!-- Active Navigation Route -->
+              <path d="M195 720 L195 365 L255 365 L255 150" stroke="#0A84FF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+              <path d="M195 720 L195 365 L255 365 L255 150" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="nav-road"/>
+              <!-- Vehicle Arrow -->
+              <circle cx="195" cy="590" r="18" fill="#0A84FF" opacity="0.25"/>
+              <path d="M195 577L205 599L195 594L185 599L195 577Z" fill="#0A84FF" stroke="white" stroke-width="1.5"/>
+            </svg>
+            <!-- Nav Direction Card -->
+            <div id="nav-banner" class="mx-4 mt-[185px] flex items-center gap-3 rounded-2xl bg-[#1C1C1E]/90 p-3.5 backdrop-blur-xl border border-white/10 shadow-lg">
+              <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0A84FF] text-white">
+                <i data-lucide="corner-up-right" class="h-6 w-6"></i>
+              </div>
+              <div class="flex-1">
+                <div class="text-lg font-bold tracking-tight text-white">320 米后右转</div>
+                <div class="text-xs text-zinc-400">进入星湖大道 · 预计 8 分钟到达</div>
+              </div>
+              <div class="text-right">
+                <div id="nav-speed" class="text-xl font-bold text-[#30D158] tabular-nums">46</div>
+                <div class="text-[10px] text-zinc-400">km/h</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Lock Screen Backdrop -->
+          <div id="bg-lock" class="hidden absolute inset-0 bg-gradient-to-b from-[#0F172A] via-[#1E1B4B] to-[#09090B]">
+            <div class="mt-24 text-center">
+              <div class="text-xs font-medium tracking-widest text-zinc-400 uppercase">11月30日 星期一</div>
+              <div id="lock-clock" class="mt-1 text-6xl font-bold tracking-tight text-white/95 tabular-nums">11:36</div>
+            </div>
+            <!-- iOS Live Activity Widget on Lock Screen -->
+            <div class="mx-4 mt-8 rounded-[26px] border border-white/15 bg-black/65 p-4 backdrop-blur-2xl shadow-2xl">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="flex h-6 w-6 items-center justify-center rounded-full bg-[#30D158]/20 text-[#30D158]">
+                    <i data-lucide="battery-charging" class="h-3.5 w-3.5"></i>
+                  </span>
+                  <span class="text-xs font-semibold text-zinc-200">蚂蚁 BMS 实时活动</span>
+                </div>
+                <span id="lock-mode-badge" class="rounded-full bg-[#30D158]/20 px-2 py-0.5 text-[10px] font-semibold text-[#30D158]">骑行中</span>
+              </div>
+              <div class="mt-3 flex items-end justify-between">
+                <div>
+                  <div class="text-[11px] text-zinc-400">剩余电量 / 续航</div>
+                  <div class="flex items-baseline gap-1.5">
+                    <span id="lock-soc" class="text-3xl font-bold text-white tabular-nums">84%</span>
+                    <span id="lock-range" class="text-xs font-medium text-zinc-400 tabular-nums">· 68.5 km</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div id="lock-power" class="text-lg font-semibold text-[#FF9F0A] tabular-nums">2.36 kW</div>
+                  <div id="lock-volt-curr" class="text-[11px] text-zinc-400 tabular-nums">72.4V · -32.6A</div>
+                </div>
+              </div>
+              <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div id="lock-progress" class="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#64D2FF] transition-all duration-300" style="width: 84%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean App Home Backdrop -->
+          <div id="bg-app" class="hidden absolute inset-0 bg-[#000000]"></div>
+        </div>
+
+        <!-- iOS Status Bar -->
+        <div class="relative z-30 flex items-center justify-between px-7 pt-3.5 text-[12px] font-semibold text-white">
+          <span id="status-time" class="tabular-nums">11:36</span>
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="signal" class="h-3.5 w-3.5"></i>
+            <i data-lucide="wifi" class="h-3.5 w-3.5"></i>
+            <div class="flex items-center gap-0.5">
+              <div class="h-2.5 w-5 rounded-[3px] border border-white/60 p-[1px]">
+                <div class="h-full w-4/5 rounded-[1px] bg-white"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- THE DYNAMIC ISLAND / DRIVING CAPSULE (Pinned Top) -->
+        <div class="relative z-40 mt-1 flex justify-center px-3">
+          <div id="dynamic-island"
+               onclick="cycleCapsuleMode()"
+               title="点击切换胶囊展开状态"
+               class="dynamic-island cursor-pointer select-none bg-black text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)] ring-1 ring-white/15">
+            <!-- Rendered dynamically by JS -->
+          </div>
+        </div>
+
+        <!-- OPTIONAL DRAGGABLE FLOATING CAPSULE (PiP Mode) -->
+        <div id="floating-pip"
+             class="draggable-pip hidden absolute right-4 top-48 z-50 flex items-center gap-2.5 rounded-full border border-white/20 bg-black/85 px-3.5 py-2 text-white shadow-[0_14px_34px_rgba(0,0,0,0.7)] backdrop-blur-2xl ring-1 ring-white/10">
+          <div class="relative flex h-7 w-7 items-center justify-center">
+            <svg class="h-7 w-7 -rotate-90" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="3.5"></circle>
+              <circle id="pip-ring" cx="18" cy="18" r="15" fill="none" stroke="#30D158" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="15" stroke-linecap="round"></circle>
+            </svg>
+            <span id="pip-soc" class="absolute text-[9px] font-bold tabular-nums">84</span>
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span id="pip-power" class="text-xs font-bold tabular-nums">2.36 kW</span>
+              <span id="pip-temp" class="rounded bg-white/10 px-1 py-0.5 text-[9px] text-zinc-300 tabular-nums">38°C</span>
+            </div>
+            <div id="pip-sub" class="text-[10px] text-zinc-400 tabular-nums">72.4V · Δ9mV</div>
+          </div>
+          <button id="pip-close" class="ml-0.5 rounded-full bg-white/10 p-1 text-zinc-400 hover:text-white" title="关闭悬浮窗">
+            <i data-lucide="x" class="h-3 w-3"></i>
+          </button>
+        </div>
+
+        <!-- IN-PHONE APP CONTENT AREA (Scrollable) -->
+        <div id="phone-app-body" class="relative z-20 mt-3 h-[545px] overflow-y-auto px-4 pb-20 no-scrollbar">
+          <!-- Rendered based on active phone tab -->
+        </div>
+
+        <!-- iOS Bottom Tab Bar -->
+        <nav class="absolute bottom-0 left-0 right-0 z-30 border-t border-white/10 bg-black/80 px-2 pb-5 pt-2 backdrop-blur-2xl">
+          <div class="grid grid-cols-4 gap-1">
+            <button data-phone-tab="cockpit" class="phone-tab-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium text-[#0A84FF]">
+              <i data-lucide="gauge" class="h-5 w-5"></i>
+              <span>驾驶胶囊</span>
+            </button>
+            <button data-phone-tab="cells" class="phone-tab-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium text-zinc-400">
+              <i data-lucide="grid-2x2" class="h-5 w-5"></i>
+              <span>电芯监控</span>
+            </button>
+            <button data-phone-tab="charts" class="phone-tab-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium text-zinc-400">
+              <i data-lucide="activity" class="h-5 w-5"></i>
+              <span>实时曲线</span>
+            </button>
+            <button data-phone-tab="control" class="phone-tab-btn flex flex-col items-center gap-0.5 py-1 text-[10px] font-medium text-zinc-400">
+              <i data-lucide="sliders-horizontal" class="h-5 w-5"></i>
+              <span>保护控制</span>
+            </button>
+          </div>
+          <!-- Home Indicator -->
+          <div class="mx-auto mt-2 h-1 w-32 rounded-full bg-white/30"></div>
+        </nav>
+
+        <!-- Toast Notification inside Phone -->
+        <div id="phone-toast" class="pointer-events-none absolute bottom-24 left-1/2 z-50 -translate-x-1/2 translate-y-4 rounded-full bg-zinc-900/95 px-4 py-2 text-xs font-medium text-white opacity-0 shadow-xl ring-1 ring-white/15 backdrop-blur-xl transition-all duration-300">
+          操作已下发至蚂蚁 BMS
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Driving Telemetry Simulator & Apple UI Customizer (7 cols on lg) -->
+    <section class="flex flex-col gap-5 lg:col-span-7">
+
+      <!-- Card 1: Driving Scenario & Throttle Simulator -->
+      <div class="rounded-3xl border border-white/10 bg-[#1C1C1E] p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-white">实时工况与驾驶模拟台</h2>
+            <p class="text-xs text-zinc-400">拖动油门或切换工况，观察左侧苹果灵动岛胶囊与 BMS 数据联动</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-zinc-400">电池规格</label>
+            <select id="select-pack" class="rounded-xl border border-white/10 bg-[#2C2C2E] px-3 py-1.5 text-xs font-medium text-white outline-none focus:ring-2 focus:ring-[#0A84FF]">
+              <option value="20S_NCM">三元锂 20S (72V 40Ah)</option>
+              <option value="24S_LFP">磷酸铁锂 24S (72V 50Ah)</option>
+              <option value="16S_NCM">三元锂 16S (60V 30Ah)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Preset Driving Modes -->
+        <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <button data-preset="idle" class="preset-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:bg-white/10">
+            <div class="text-xs font-semibold text-white">怠速待机</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums">0 A · 0 km/h</div>
+          </button>
+          <button data-preset="cruise" class="preset-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:bg-white/10">
+            <div class="text-xs font-semibold text-[#30D158]">城市巡航</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums">-18 A · 42 km/h</div>
+          </button>
+          <button data-preset="sport" class="preset-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:bg-white/10">
+            <div class="text-xs font-semibold text-[#FF9F0A]">运动加速</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums">-68 A · 78 km/h</div>
+          </button>
+          <button data-preset="regen" class="preset-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:bg-white/10">
+            <div class="text-xs font-semibold text-[#64D2FF]">动能回收</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums">+22 A · 减速</div>
+          </button>
+          <button data-preset="charge" class="preset-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:bg-white/10">
+            <div class="text-xs font-semibold text-[#30D158]">快充补能</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums">+15 A · 均衡中</div>
+          </button>
+        </div>
+
+        <!-- Sliders -->
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="rounded-2xl bg-[#2C2C2E]/70 p-3.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-zinc-300">电流负载调节 (充电 + / 放电 -)</span>
+              <span id="slider-curr-val" class="font-bold text-[#FF9F0A] tabular-nums">-32.6 A</span>
+            </div>
+            <input id="slider-curr" type="range" min="-120" max="35" step="0.5" value="-32.6" class="mt-2.5 w-full accent-[#0A84FF]" />
+            <div class="mt-1 flex justify-between text-[10px] text-zinc-500 tabular-nums">
+              <span>-120A 峰值放电</span>
+              <span>0A</span>
+              <span>+35A 快充</span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-[#2C2C2E]/70 p-3.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-medium text-zinc-300">剩余电量 SOC</span>
+              <span id="slider-soc-val" class="font-bold text-[#30D158] tabular-nums">84%</span>
+            </div>
+            <input id="slider-soc" type="range" min="3" max="100" step="1" value="84" class="mt-2.5 w-full accent-[#30D158]" />
+            <div class="mt-1 flex justify-between text-[10px] text-zinc-500 tabular-nums">
+              <span>3% 欠压临界</span>
+              <span>50%</span>
+              <span>100% 满电</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Capsule & Overlay Customization + Fault Injection -->
+      <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <!-- Capsule Appearance & Scene -->
+        <div class="rounded-3xl border border-white/10 bg-[#1C1C1E] p-5 shadow-xl">
+          <h3 class="text-sm font-semibold text-white">悬浮窗与场景定制</h3>
+          <div class="mt-3.5 space-y-3">
+            <div>
+              <div class="mb-1.5 text-xs text-zinc-400">手机背景场景</div>
+              <div class="grid grid-cols-3 gap-1.5 rounded-xl bg-[#2C2C2E] p-1">
+                <button data-bg="nav" class="bg-scene-btn rounded-lg py-1.5 text-xs font-medium transition">导航驾驶</button>
+                <button data-bg="lock" class="bg-scene-btn rounded-lg py-1.5 text-xs font-medium transition">锁屏活动</button>
+                <button data-bg="app" class="bg-scene-btn rounded-lg py-1.5 text-xs font-medium transition">纯享桌面</button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between rounded-2xl bg-[#2C2C2E]/70 px-3.5 py-2.5">
+              <div>
+                <div class="text-xs font-medium text-white">可拖拽桌面悬浮胶囊 (PiP)</div>
+                <div class="text-[11px] text-zinc-400">在手机屏幕内自由拖动悬浮窗</div>
+              </div>
+              <div id="toggle-pip" class="ios-switch off"></div>
+            </div>
+
+            <div class="flex items-center justify-between rounded-2xl bg-[#2C2C2E]/70 px-3.5 py-2.5">
+              <div>
+                <div class="text-xs font-medium text-white">自动数据波动模拟</div>
+                <div class="text-[11px] text-zinc-400">模拟真实骑行电流与电芯微幅波动</div>
+              </div>
+              <div id="toggle-jitter" class="ios-switch on"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fault / Protection Simulation -->
+        <div class="rounded-3xl border border-white/10 bg-[#1C1C1E] p-5 shadow-xl">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold text-white">BMS 保护告警测试</h3>
+            <span id="fault-badge" class="rounded-full bg-[#30D158]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#30D158]">系统正常</span>
+          </div>
+          <p class="mt-1 text-xs text-zinc-400">触发异常后，灵动岛胶囊将自动切换为红色脉冲告警态</p>
+          <div class="mt-3.5 grid grid-cols-2 gap-2">
+            <button data-fault="overtemp" class="fault-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:border-red-500/50 hover:bg-red-500/10">
+              <div class="text-xs font-semibold text-[#FF453A]">MOS 过温</div>
+              <div class="text-[11px] text-zinc-400">温度飙升至 79°C</div>
+            </button>
+            <button data-fault="overcurr" class="fault-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:border-red-500/50 hover:bg-red-500/10">
+              <div class="text-xs font-semibold text-[#FF453A]">放电过流</div>
+              <div class="text-[11px] text-zinc-400">电流超限 132A</div>
+            </button>
+            <button data-fault="celldiff" class="fault-btn rounded-2xl border border-white/10 bg-[#2C2C2E] px-3 py-2.5 text-left transition hover:border-orange-500/50 hover:bg-orange-500/10">
+              <div class="text-xs font-semibold text-[#FF9F0A]">压差过大</div>
+              <div class="text-[11px] text-zinc-400">单体压差 0.185V</div>
+            </button>
+            <button data-fault="none" class="fault-btn rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-left transition hover:bg-emerald-500/20">
+              <div class="text-xs font-semibold text-[#30D158]">恢复正常</div>
+              <div class="text-[11px] text-zinc-300">清除全部告警</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Real-time Desktop Overview Chart -->
+      <div class="rounded-3xl border border-white/10 bg-[#1C1C1E] p-5 shadow-xl">
+        <div class="mb-3 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-semibold text-white">BMS 功率与电压实时波形</h3>
+            <p class="text-xs text-zinc-400">最近 30 秒采样曲线 (1Hz)</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs tabular-nums">
+            <span class="flex items-center gap-1.5 text-zinc-300"><span class="h-2 w-2 rounded-full bg-[#0A84FF]"></span>功率 <b id="desk-power">2.36 kW</b></span>
+            <span class="flex items-center gap-1.5 text-zinc-300"><span class="h-2 w-2 rounded-full bg-[#30D158]"></span>总压 <b id="desk-volt">72.4 V</b></span>
+          </div>
+        </div>
+        <div class="relative h-56 w-full">
+          <canvas id="desktopChart"></canvas>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // ==============================
+    // 1. State & Battery Physics Model
+    // ==============================
+    const PACKS = {
+      '20S_NCM': { name: '三元锂 20S', cells: 20, capAh: 40, vMin: 3.00, vNom: 3.65, vMax: 4.20, rangeMax: 82 },
+      '24S_LFP': { name: '磷酸铁锂 24S', cells: 24, capAh: 50, vMin: 2.65, vNom: 3.22, vMax: 3.65, rangeMax: 95 },
+      '16S_NCM': { name: '三元锂 16S', cells: 16, capAh: 30, vMin: 3.00, vNom: 3.65, vMax: 4.20, rangeMax: 58 },
+    };
+
+    const state = {
+      dark: true,
+      bleConnected: true,
+      packKey: '20S_NCM',
+      capsuleMode: 'driving', // 'compact' | 'driving' | 'charging' | 'alert'
+      phoneTab: 'cockpit',    // 'cockpit' | 'cells' | 'charts' | 'control'
+      bgScene: 'nav',         // 'nav' | 'lock' | 'app'
+      showPip: false,
+      jitter: true,
+      soc: 84,
+      baseCurrent: -32.6,     // negative = discharge, positive = charge/regen
+      current: -32.6,
+      mosTemp: 38.2,
+      balTemp: 35.6,
+      cellT1: 31.4,
+      cellT2: 32.0,
+      dischargeMos: true,
+      chargeMos: true,
+      activeBalance: true,
+      autoReconnect: true,
+      liveActivity: true,
+      fault: 'none',          // 'none' | 'overtemp' | 'overcurr' | 'celldiff'
+      cells: [],
+      historyLabels: [],
+      historyPower: [],
+      historyVolt: [],
+    };
+
+    let desktopChartInstance = null;
+    let phoneChartInstance = null;
+    let tickTimer = null;
+
+    function computeCellVoltages() {
+      const pack = PACKS[state.packKey];
+      const frac = state.soc / 100;
+      const baseV = pack.vMin + (pack.vMax - pack.vMin) * (0.12 + 0.88 * Math.pow(frac, 0.85));
+      // Sag under load
+      const sag = (state.current * 0.0012);
+      const list = [];
+      for (let i = 0; i < pack.cells; i++) {
+        let offset = Math.sin(i * 1.7) * 0.004;
+        if (state.fault === 'celldiff' && i === 3) offset = -0.182;
+        if (state.fault === 'celldiff' && i === 11) offset = +0.006;
+        const jitterV = state.jitter ? (Math.random() - 0.5) * 0.002 : 0;
+        const v = Math.max(2.5, Math.min(4.35, baseV + sag + offset + jitterV));
+        list.push(Number(v.toFixed(3)));
+      }
+      state.cells = list;
+    }
+
+    function getPackMetrics() {
+      const pack = PACKS[state.packKey];
+      const totalV = state.cells.reduce((a, b) => a + b, 0);
+      const maxV = Math.max(...state.cells);
+      const minV = Math.min(...state.cells);
+      const avgV = totalV / state.cells.length;
+      const diffMv = Math.round((maxV - minV) * 1000);
+      const powerKw = (totalV * Math.abs(state.current)) / 1000;
+      const speedKmh = state.current < -1 ? Math.min(95, Math.round(Math.abs(state.current) * 1.18 + 6)) : (state.current > 18 ? 28 : 0);
+      const remRange = Number(((state.soc / 100) * pack.rangeMax * (Math.abs(state.current) > 60 ? 0.85 : 1)).toFixed(1));
+      const maxIdx = state.cells.indexOf(maxV) + 1;
+      const minIdx = state.cells.indexOf(minV) + 1;
+      return { totalV, maxV, minV, avgV, diffMv, powerKw, speedKmh, remRange, maxIdx, minIdx };
+    }
+
+    // ==============================
+    // 2. Dynamic Island Capsule Renderer
+    // ==============================
+    function renderDynamicIsland() {
+      const el = document.getElementById('dynamic-island');
+      const m = getPackMetrics();
+      const mode = state.fault !== 'none' ? 'alert' : state.capsuleMode;
+
+      // Clear previous alert glow
+      el.classList.remove('alert-glow');
+
+      if (!state.bleConnected) {
+        el.style.width = '210px';
+        el.style.height = '38px';
+        el.style.borderRadius = '24px';
+        el.innerHTML = `
+          <div class="flex h-full items-center justify-between px-3.5">
+            <div class="flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-zinc-500"></span>
+              <span class="text-xs font-medium text-zinc-300">蚂蚁 BMS 未连接</span>
+            </div>
+            <span class="text-[11px] font-semibold text-[#0A84FF]">点击重连</span>
+          </div>
+        `;
+        return;
+      }
+
+      if (mode === 'compact') {
+        el.style.width = '226px';
+        el.style.height = '38px';
+        el.style.borderRadius = '24px';
+        const isChg = state.current > 0.5;
+        const accent = isChg ? '#30D158' : (Math.abs(state.current) > 55 ? '#FF9F0A' : '#0A84FF');
+        el.innerHTML = `
+          <div class="flex h-full items-center justify-between px-3">
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex h-5 w-5 items-center justify-center">
+                <svg class="h-5 w-5 -rotate-90" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="2.5"></circle>
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="${accent}" stroke-width="2.5" stroke-dasharray="56.5" stroke-dashoffset="${56.5 * (1 - state.soc / 100)}" stroke-linecap="round"></circle>
+                </svg>
+              </div>
+              <span class="text-xs font-bold tabular-nums">${state.soc}%</span>
+            </div>
+            <div class="h-3 w-3 rounded-full bg-[#111] ring-1 ring-white/5"></div>
+            <div class="flex items-center gap-1 text-xs font-semibold tabular-nums" style="color:${accent}">
+              <span>${isChg ? '+' : ''}${m.powerKw.toFixed(2)}</span>
+              <span class="text-[10px] text-zinc-400">kW</span>
+            </div>
+          </div>
+        `;
+      } else if (mode === 'driving') {
+        el.style.width = '352px';
+        el.style.height = '126px';
+        el.style.borderRadius = '34px';
+        const isRegen = state.current > 0.5;
+        const loadPct = Math.min(100, Math.round((Math.abs(state.current) / 100) * 100));
+        const barColor = isRegen ? '#30D158' : (loadPct > 65 ? '#FF9F0A' : '#0A84FF');
+        el.innerHTML = `
+          <div class="flex h-full flex-col justify-between p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10">
+                  <svg class="h-8 w-8 -rotate-90" viewBox="0 0 36 36">
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3.5"></circle>
+                    <circle cx="18" cy="18" r="14" fill="none" stroke="${state.soc < 20 ? '#FF453A' : '#30D158'}" stroke-width="3.5" stroke-dasharray="88" stroke-dashoffset="${88 * (1 - state.soc / 100)}" stroke-linecap="round"></circle>
+                  </svg>
+                  <span class="absolute text-[10px] font-bold tabular-nums">${state.soc}%</span>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-white">蚂蚁 BMS 驾驶胶囊</span>
+                    <span class="rounded-full bg-white/10 px-1.5 py-0.5 text-[9px] text-zinc-300 tabular-nums">${m.totalV.toFixed(1)}V</span>
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-zinc-400 tabular-nums">续航 ${m.remRange} km · MOS ${state.mosTemp.toFixed(0)}°C</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-bold tracking-tight tabular-nums" style="color:${barColor}">${isRegen ? '+' : ''}${m.powerKw.toFixed(2)} <span class="text-xs font-medium text-zinc-400">kW</span></div>
+                <div class="text-[11px] text-zinc-400 tabular-nums">${state.current > 0 ? '+' : ''}${state.current.toFixed(1)} A</div>
+              </div>
+            </div>
+            <!-- Power Load Bar -->
+            <div>
+              <div class="mb-1 flex justify-between text-[10px] text-zinc-400 tabular-nums">
+                <span>${isRegen ? '动能回收补能中' : '实时输出负载'}</span>
+                <span>压差 Δ${m.diffMv} mV</span>
+              </div>
+              <div class="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${Math.max(8, loadPct)}%; background:${barColor}"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (mode === 'charging') {
+        el.style.width = '352px';
+        el.style.height = '120px';
+        el.style.borderRadius = '34px';
+        const chgA = Math.max(0, state.current);
+        const chgKw = (m.totalV * chgA) / 1000;
+        const minsLeft = chgA > 1 ? Math.max(5, Math.round(((100 - state.soc) / 100 * PACKS[state.packKey].capAh / chgA) * 60)) : 0;
+        const timeStr = minsLeft > 0 ? `${Math.floor(minsLeft / 60)}h ${minsLeft % 60}m` : '待接充电器';
+        el.innerHTML = `
+          <div class="flex h-full flex-col justify-between p-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#30D158]/20 text-[#30D158]">
+                  <i data-lucide="battery-charging" class="h-5 w-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-semibold text-white">正在充电 · ${state.soc}%</span>
+                    ${state.activeBalance ? '<span class="rounded-full bg-[#BF5AF2]/25 px-1.5 py-0.5 text-[9px] text-[#BF5AF2]">均衡中</span>' : ''}
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-zinc-400 tabular-nums">充满约 ${timeStr} · 压差 ${m.diffMv} mV</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-lg font-bold text-[#30D158] tabular-nums">+${chgKw.toFixed(2)} <span class="text-xs font-medium text-zinc-400">kW</span></div>
+                <div class="text-[11px] text-zinc-400 tabular-nums">+${chgA.toFixed(1)} A · ${m.totalV.toFixed(1)}V</div>
+              </div>
+            </div>
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div class="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#64D2FF] transition-all duration-500" style="width:${state.soc}%"></div>
+            </div>
+          </div>
+        `;
+      } else if (mode === 'alert') {
+        el.style.width = '352px';
+        el.style.height = '112px';
+        el.style.borderRadius = '32px';
+        el.classList.add('alert-glow');
+        let title = 'BMS 保护告警';
+        let detail = '请检查电池组状态并降速靠边';
+        if (state.fault === 'overtemp') {
+          title = `MOS 过温告警 (${state.mosTemp.toFixed(1)}°C)`;
+          detail = '已触发高温限流 · 建议暂停大电流输出';
+        } else if (state.fault === 'overcurr') {
+          title = `放电过流保护 (${Math.abs(state.current).toFixed(1)} A)`;
+          detail = '瞬时电流超过保护阈值 · 请松开油门';
+        } else if (state.fault === 'celldiff') {
+          title = `电芯压差过大 (Δ${m.diffMv} mV)`;
+          detail = `#${m.minIdx} 串电压偏低 (${m.minV.toFixed(3)}V) · 建议均衡`;
+        }
+        el.innerHTML = `
+          <div class="flex h-full items-center justify-between bg-gradient-to-r from-[#FF453A]/25 via-black to-black px-4 py-3">
+            <div class="flex items-center gap-3">
+              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FF453A] text-white shadow-lg shadow-red-500/30">
+                <i data-lucide="alert-triangle" class="h-6 w-6"></i>
+              </div>
+              <div>
+                <div class="text-sm font-bold text-[#FF453A]">${title}</div>
+                <div class="mt-0.5 text-[11px] text-zinc-300">${detail}</div>
+              </div>
+            </div>
+            <button onclick="event.stopPropagation(); triggerFault('none')" class="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/25">
+              消除
+            </button>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // ==============================
+    // 3. Floating PiP Capsule Updater
+    // ==============================
+    function renderFloatingPip() {
+      const pip = document.getElementById('floating-pip');
+      if (!state.showPip) {
+        pip.classList.add('hidden');
+        return;
+      }
+      pip.classList.remove('hidden');
+      const m = getPackMetrics();
+      const ring = document.getElementById('pip-ring');
+      ring.setAttribute('stroke-dashoffset', (94.2 * (1 - state.soc / 100)).toFixed(1));
+      ring.setAttribute('stroke', state.fault !== 'none' ? '#FF453A' : (state.current > 0 ? '#30D158' : '#0A84FF'));
+      document.getElementById('pip-soc').textContent = state.soc;
+      document.getElementById('pip-power').textContent = `${m.powerKw.toFixed(2)} kW`;
+      document.getElementById('pip-temp').textContent = `${state.mosTemp.toFixed(0)}°C`;
+      document.getElementById('pip-sub').textContent = `${m.totalV.toFixed(1)}V · Δ${m.diffMv}mV`;
+    }
+
+    // ==============================
+    // 4. Phone App Body Tabs
+    // ==============================
+    function renderPhoneTab() {
+      const body = document.getElementById('phone-app-body');
+      const m = getPackMetrics();
+      const glassCls = state.dark ? 'glass-dark text-white' : 'glass-light text-zinc-900';
+      const subText = state.dark ? 'text-zinc-400' : 'text-zinc-500';
+      const cardBg = state.dark ? 'bg-[#1C1C1E]/90 border-white/10' : 'bg-white/90 border-black/5';
+
+      // Adjust spacing if nav banner is visible in nav scene
+      const topSpacer = (state.bgScene === 'nav' && state.phoneTab === 'cockpit') ? 'mt-28' : 'mt-2';
+
+      if (state.phoneTab === 'cockpit') {
+        body.innerHTML = `
+          <div class="${topSpacer} space-y-3">
+            <!-- Quick Telemetry Grid -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="rounded-[24px] border p-3.5 backdrop-blur-2xl ${cardBg}">
+                <div class="flex items-center justify-between text-[11px] ${subText}">
+                  <span>总电压 / 电流</span>
+                  <i data-lucide="zap" class="h-3.5 w-3.5 text-[#FF9F0A]"></i>
+                </div>
+                <div class="mt-1.5 text-xl font-bold tabular-nums">${m.totalV.toFixed(1)} <span class="text-xs font-normal ${subText}">V</span></div>
+                <div class="mt-0.5 text-xs font-medium tabular-nums ${state.current >= 0 ? 'text-[#30D158]' : 'text-[#FF9F0A]'}">
+                  ${state.current >= 0 ? '+' : ''}${state.current.toFixed(1)} A (${state.current >= 0 ? '充电/回充' : '放电输出'})
+                </div>
+              </div>
+
+              <div class="rounded-[24px] border p-3.5 backdrop-blur-2xl ${cardBg}">
+                <div class="flex items-center justify-between text-[11px] ${subText}">
+                  <span>电芯一致性</span>
+                  <i data-lucide="layers" class="h-3.5 w-3.5 text-[#BF5AF2]"></i>
+                </div>
+                <div class="mt-1.5 text-xl font-bold tabular-nums ${m.diffMv > 50 ? 'text-[#FF453A]' : ''}">Δ${m.diffMv} <span class="text-xs font-normal ${subText}">mV</span></div>
+                <div class="mt-0.5 text-xs ${subText} tabular-nums">高 ${m.maxV.toFixed(3)}V · 低 ${m.minV.toFixed(3)}V</div>
+              </div>
+            </div>
+
+            <!-- Temperature & MOS Pills -->
+            <div class="rounded-[24px] border p-3.5 backdrop-blur-2xl ${cardBg}">
+              <div class="mb-2.5 flex items-center justify-between">
+                <span class="text-xs font-semibold">温度与开关状态</span>
+                <span class="rounded-full bg-[#30D158]/15 px-2 py-0.5 text-[10px] font-semibold text-[#30D158]">${PACKS[state.packKey].name}</span>
+              </div>
+              <div class="grid grid-cols-4 gap-2 text-center">
+                <div class="rounded-2xl bg-white/5 p-2">
+                  <div class="text-[10px] ${subText}">MOS管</div>
+                  <div class="mt-0.5 text-xs font-bold tabular-nums ${state.mosTemp > 65 ? 'text-[#FF453A]' : ''}">${state.mosTemp.toFixed(1)}°C</div>
+                </div>
+                <div class="rounded-2xl bg-white/5 p-2">
+                  <div class="text-[10px] ${subText}">均衡板</div>
+                  <div class="mt-0.5 text-xs font-bold tabular-nums">${state.balTemp.toFixed(1)}°C</div>
+                </div>
+                <div class="rounded-2xl bg-white/5 p-2">
+                  <div class="text-[10px] ${subText}">电芯 T1</div>
+                  <div class="mt-0.5 text-xs font-bold tabular-nums">${state.cellT1.toFixed(1)}°C</div>
+                </div>
+                <div class="rounded-2xl bg-white/5 p-2">
+                  <div class="text-[10px] ${subText}">电芯 T2</div>
+                  <div class="mt-0.5 text-xs font-bold tabular-nums">${state.cellT2.toFixed(1)}°C</div>
+                </div>
+              </div>
+              <div class="mt-3 flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px]">
+                <span class="flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full ${state.dischargeMos ? 'bg-[#30D158]' : 'bg-zinc-500'}"></span>
+                  放电 MOS: <b>${state.dischargeMos ? '开启' : '关闭'}</b>
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full ${state.chargeMos ? 'bg-[#30D158]' : 'bg-zinc-500'}"></span>
+                  充电 MOS: <b>${state.chargeMos ? '开启' : '关闭'}</b>
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <span class="h-2 w-2 rounded-full ${state.activeBalance ? 'bg-[#BF5AF2] balance-dot' : 'bg-zinc-500'}"></span>
+                  均衡: <b>${state.activeBalance ? '运行' : '待机'}</b>
+                </span>
+              </div>
+            </div>
+
+            <!-- Capsule Quick Switcher Inside App -->
+            <div class="rounded-[24px] border p-3.5 backdrop-blur-2xl ${cardBg}">
+              <div class="mb-2 flex items-center justify-between">
+                <span class="text-xs font-semibold">灵动岛胶囊快速切换</span>
+                <span class="text-[10px] ${subText}">点击顶部胶囊也可切换</span>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="setCapsuleMode('compact')" class="rounded-xl py-2 text-[11px] font-medium ${state.capsuleMode==='compact' ? 'bg-[#0A84FF] text-white' : 'bg-white/10 text-zinc-300'}">极简态</button>
+                <button onclick="setCapsuleMode('driving')" class="rounded-xl py-2 text-[11px] font-medium ${state.capsuleMode==='driving' ? 'bg-[#0A84FF] text-white' : 'bg-white/10 text-zinc-300'}">驾驶态</button>
+                <button onclick="setCapsuleMode('charging')" class="rounded-xl py-2 text-[11px] font-medium ${state.capsuleMode==='charging' ? 'bg-[#30D158] text-white' : 'bg-white/10 text-zinc-300'}">充电态</button>
+                <button onclick="togglePipFromApp()" class="rounded-xl py-2 text-[11px] font-medium ${state.showPip ? 'bg-[#BF5AF2] text-white' : 'bg-white/10 text-zinc-300'}">悬浮球</button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.phoneTab === 'cells') {
+        const cellCards = state.cells.map((v, idx) => {
+          const num = idx + 1;
+          const isMax = num === m.maxIdx;
+          const isMin = num === m.minIdx;
+          const pack = PACKS[state.packKey];
+          const pct = Math.max(5, Math.min(100, ((v - pack.vMin) / (pack.vMax - pack.vMin)) * 100));
+          let badge = '';
+          let barCls = 'bg-[#30D158]';
+          if (isMax) { badge = '<span class="text-[9px] text-[#FF9F0A]">高</span>'; barCls = 'bg-[#FF9F0A]'; }
+          if (isMin) { badge = '<span class="text-[9px] text-[#0A84FF]">低</span>'; barCls = 'bg-[#0A84FF]'; }
+          if (v < 3.1 && state.packKey !== '24S_LFP') barCls = 'bg-[#FF453A]';
+          return `
+            <div class="rounded-2xl border p-2.5 ${cardBg}">
+              <div class="flex items-center justify-between text-[10px] ${subText}">
+                <span>#${String(num).padStart(2, '0')}</span>
+                ${badge || (state.activeBalance && isMax ? '<span class="h-1.5 w-1.5 rounded-full bg-[#BF5AF2] balance-dot"></span>' : '')}
+              </div>
+              <div class="mt-0.5 text-xs font-bold tabular-nums">${v.toFixed(3)}V</div>
+              <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div class="h-full rounded-full ${barCls}" style="width:${pct.toFixed(0)}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        body.innerHTML = `
+          <div class="mt-2 space-y-3">
+            <div class="flex items-center justify-between rounded-[22px] border px-4 py-3 ${cardBg}">
+              <div>
+                <div class="text-xs font-semibold">单体电芯实时监测 (${state.cells.length}串)</div>
+                <div class="text-[11px] ${subText} tabular-nums">平均 ${m.avgV.toFixed(3)}V · 压差 Δ${m.diffMv}mV</div>
+              </div>
+              <span class="rounded-full bg-[#BF5AF2]/20 px-2.5 py-1 text-[10px] font-semibold text-[#BF5AF2]">
+                ${state.activeBalance ? '主动均衡开启' : '均衡已关闭'}
+              </span>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              ${cellCards}
+            </div>
+          </div>
+        `;
+      } else if (state.phoneTab === 'charts') {
+        body.innerHTML = `
+          <div class="mt-2 space-y-3">
+            <div class="rounded-[24px] border p-4 ${cardBg}">
+              <div class="mb-2 flex items-center justify-between">
+                <span class="text-xs font-semibold">实时功率曲线 (kW)</span>
+                <span class="text-xs font-bold text-[#0A84FF] tabular-nums">${m.powerKw.toFixed(2)} kW</span>
+              </div>
+              <div class="relative h-44 w-full">
+                <canvas id="phoneChart"></canvas>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div class="rounded-2xl border p-3 text-center ${cardBg}">
+                <div class="text-[10px] ${subText}">当前车速</div>
+                <div class="mt-1 text-base font-bold tabular-nums">${m.speedKmh} <span class="text-[10px] font-normal">km/h</span></div>
+              </div>
+              <div class="rounded-2xl border p-3 text-center ${cardBg}">
+                <div class="text-[10px] ${subText}">预计续航</div>
+                <div class="mt-1 text-base font-bold text-[#30D158] tabular-nums">${m.remRange} <span class="text-[10px] font-normal">km</span></div>
+              </div>
+              <div class="rounded-2xl border p-3 text-center ${cardBg}">
+                <div class="text-[10px] ${subText}">循环计数</div>
+                <div class="mt-1 text-base font-bold tabular-nums">128 <span class="text-[10px] font-normal">次</span></div>
+              </div>
+            </div>
+          </div>
+        `;
+        initPhoneChart();
+      } else if (state.phoneTab === 'control') {
+        body.innerHTML = `
+          <div class="mt-2 space-y-3">
+            <div class="text-xs font-semibold uppercase tracking-wider ${subText} px-1">MOS 管与保护板控制</div>
+            <div class="divide-y divide-white/10 rounded-[24px] border overflow-hidden ${cardBg}">
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <div class="text-xs font-medium">放电 MOS 开关</div>
+                  <div class="text-[10px] ${subText}">控制车辆动力输出回路</div>
+                </div>
+                <div onclick="toggleSwitch('dischargeMos', '放电 MOS')" class="ios-switch ${state.dischargeMos ? 'on' : 'off'}"></div>
+              </div>
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <div class="text-xs font-medium">充电 MOS 开关</div>
+                  <div class="text-[10px] ${subText}">控制充电器与动能回充输入</div>
+                </div>
+                <div onclick="toggleSwitch('chargeMos', '充电 MOS')" class="ios-switch ${state.chargeMos ? 'on' : 'off'}"></div>
+              </div>
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <div class="text-xs font-medium">主动均衡开关</div>
+                  <div class="text-[10px] ${subText}">压差大于 15mV 自动开启能量转移</div>
+                </div>
+                <div onclick="toggleSwitch('activeBalance', '主动均衡')" class="ios-switch ${state.activeBalance ? 'on' : 'off'}"></div>
+              </div>
+            </div>
+
+            <div class="text-xs font-semibold uppercase tracking-wider ${subText} px-1 pt-1">Apple 悬浮窗与系统设置</div>
+            <div class="divide-y divide-white/10 rounded-[24px] border overflow-hidden ${cardBg}">
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <div class="text-xs font-medium">灵动岛实时活动</div>
+                  <div class="text-[10px] ${subText}">锁屏与导航时在顶部胶囊显示</div>
+                </div>
+                <div onclick="toggleSwitch('liveActivity', '灵动岛实时活动')" class="ios-switch ${state.liveActivity ? 'on' : 'off'}"></div>
+              </div>
+              <div class="flex items-center justify-between px-4 py-3">
+                <div>
+                  <div class="text-xs font-medium">蓝牙无感自动重连</div>
+                  <div class="text-[10px] ${subText}">靠近车辆 5 米内自动唤醒胶囊</div>
+                </div>
+                <div onclick="toggleSwitch('autoReconnect', '蓝牙自动重连')" class="ios-switch ${state.autoReconnect ? 'on' : 'off'}"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    // ==============================
+    // 5. Charts (Desktop & In-Phone)
+    // ==============================
+    function initDesktopChart() {
+      const ctx = document.getElementById('desktopChart').getContext('2d');
+      desktopChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: state.historyLabels,
+          datasets: [
+            {
+              label: '功率 (kW)',
+              data: state.historyPower,
+              borderColor: '#0A84FF',
+              backgroundColor: 'rgba(10, 132, 255, 0.14)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 0,
+              yAxisID: 'y',
+            },
+            {
+              label: '总电压 (V)',
+              data: state.historyVolt,
+              borderColor: '#30D158',
+              borderWidth: 2,
+              tension: 0.35,
+              fill: false,
+              pointRadius: 0,
+              yAxisID: 'y1',
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#71717A', maxTicksLimit: 6, font: { size: 10 } }
+            },
+            y: {
+              position: 'left',
+              grid: { color: 'rgba(255,255,255,0.06)' },
+              ticks: { color: '#0A84FF', font: { size: 10 } },
+              suggestedMin: 0,
+              suggestedMax: 6,
+            },
+            y1: {
+              position: 'right',
+              grid: { display: false },
+              ticks: { color: '#30D158', font: { size: 10 } },
+            }
+          }
+        }
+      });
+    }
+
+    function initPhoneChart() {
+      const canvas = document.getElementById('phoneChart');
+      if (!canvas) return;
+      if (phoneChartInstance) {
+        phoneChartInstance.destroy();
+      }
+      const ctx = canvas.getContext('2d');
+      phoneChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: state.historyLabels,
+          datasets: [{
+            label: 'kW',
+            data: state.historyPower,
+            borderColor: '#0A84FF',
+            backgroundColor: 'rgba(10, 132, 255, 0.2)',
+            borderWidth: 2,
+            tension: 0.35,
+            fill: true,
+            pointRadius: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { display: false },
+            y: {
+              grid: { color: 'rgba(255,255,255,0.08)' },
+              ticks: { color: '#A1A1AA', font: { size: 10 } },
+              suggestedMin: 0,
+            }
+          }
+        }
+      });
+    }
+
+    // ==============================
+    // 6. Actions & Event Handlers
+    // ==============================
+    function showPhoneToast(msg) {
+      const toast = document.getElementById('phone-toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function setCapsuleMode(mode) {
+      if (mode === 'alert' && state.fault === 'none') {
+        state.fault = 'overtemp';
+        state.mosTemp = 79.4;
+      } else if (mode !== 'alert' && state.fault !== 'none') {
+        state.fault = 'none';
+        state.mosTemp = 38.2;
+      }
+      state.capsuleMode = mode;
+      updateUI();
+    }
+
+    function cycleCapsuleMode() {
+      if (!state.bleConnected) {
+        state.bleConnected = true;
+        showPhoneToast('已重新连接 ANT-20S 蓝牙保护板');
+        updateUI();
+        return;
+      }
+      const order = ['compact', 'driving', 'charging'];
+      const next = order[(order.indexOf(state.capsuleMode) + 1) % order.length];
+      setCapsuleMode(next);
+    }
+
+    function toggleSwitch(key, label) {
+      state[key] = !state[key];
+      if (key === 'dischargeMos' && !state.dischargeMos && state.baseCurrent < 0) {
+        state.baseCurrent = 0;
+        document.getElementById('slider-curr').value = 0;
+      }
+      showPhoneToast(`${label}已${state[key] ? '开启' : '关闭'}`);
+      updateUI();
+    }
+
+    function togglePipFromApp() {
+      state.showPip = !state.showPip;
+      syncSwitches();
+      updateUI();
+      showPhoneToast(state.showPip ? '已开启可拖拽桌面悬浮球' : '已关闭桌面悬浮球');
+    }
+
+    function triggerFault(faultType) {
+      state.fault = faultType;
+      if (faultType === 'overtemp') {
+        state.mosTemp = 79.4;
+        state.capsuleMode = 'alert';
+      } else if (faultType === 'overcurr') {
+        state.baseCurrent = -132;
+        state.current = -132;
+        state.capsuleMode = 'alert';
+      } else if (faultType === 'celldiff') {
+        state.capsuleMode = 'alert';
+      } else {
+        state.mosTemp = 38.2;
+        if (state.baseCurrent < -120) state.baseCurrent = -32.6;
+        state.capsuleMode = 'driving';
+      }
+      computeCellVoltages();
+      updateUI();
+    }
+
+    function applyPreset(preset) {
+      state.fault = 'none';
+      state.mosTemp = 38.2;
+      if (preset === 'idle') {
+        state.baseCurrent = 0;
+        state.capsuleMode = 'compact';
+      } else if (preset === 'cruise') {
+        state.baseCurrent = -18.5;
+        state.capsuleMode = 'driving';
+      } else if (preset === 'sport') {
+        state.baseCurrent = -68.0;
+        state.mosTemp = 49.5;
+        state.capsuleMode = 'driving';
+      } else if (preset === 'regen') {
+        state.baseCurrent = 22.0;
+        state.capsuleMode = 'driving';
+      } else if (preset === 'charge') {
+        state.baseCurrent = 15.0;
+        state.capsuleMode = 'charging';
+      }
+      state.current = state.baseCurrent;
+      document.getElementById('slider-curr').value = state.baseCurrent;
+      computeCellVoltages();
+      updateUI();
+    }
+
+    function syncSwitches() {
+      const pipBtn = document.getElementById('toggle-pip');
+      pipBtn.className = `ios-switch ${state.showPip ? 'on' : 'off'}`;
+      const jitBtn = document.getElementById('toggle-jitter');
+      jitBtn.className = `ios-switch ${state.jitter ? 'on' : 'off'}`;
+    }
+
+    function updateUI() {
+      const m = getPackMetrics();
+
+      // Mode buttons active state
+      document.querySelectorAll('.capsule-mode-btn').forEach(btn => {
+        const active = btn.dataset.capsuleMode === (state.fault !== 'none' ? 'alert' : state.capsuleMode);
+        btn.className = `capsule-mode-btn rounded-xl px-2.5 py-1 text-xs font-medium transition ${
+          active ? 'bg-[#0A84FF] text-white shadow' : 'text-zinc-400 hover:text-white'
+        }`;
+      });
+
+      // Background scene buttons
+      document.querySelectorAll('.bg-scene-btn').forEach(btn => {
+        const active = btn.dataset.bg === state.bgScene;
+        btn.className = `bg-scene-btn rounded-lg py-1.5 text-xs font-medium transition ${
+          active ? 'bg-[#0A84FF] text-white shadow' : 'text-zinc-400 hover:text-white'
+        }`;
+      });
+      document.getElementById('bg-nav').classList.toggle('hidden', state.bgScene !== 'nav');
+      document.getElementById('bg-lock').classList.toggle('hidden', state.bgScene !== 'lock');
+      document.getElementById('bg-app').classList.toggle('hidden', state.bgScene !== 'app');
+
+      // Nav & Lock screen live numbers
+      document.getElementById('nav-speed').textContent = m.speedKmh;
+      document.getElementById('lock-soc').textContent = `${state.soc}%`;
+      document.getElementById('lock-range').textContent = `· ${m.remRange} km`;
+      document.getElementById('lock-power').textContent = `${m.powerKw.toFixed(2)} kW`;
+      document.getElementById('lock-volt-curr').textContent = `${m.totalV.toFixed(1)}V · ${state.current >= 0 ? '+' : ''}${state.current.toFixed(1)}A`;
+      document.getElementById('lock-progress').style.width = `${state.soc}%`;
+      document.getElementById('lock-mode-badge').textContent = state.current > 0.5 ? '充电/回充' : '骑行中';
+
+      // Sliders & Desktop Readouts
+      document.getElementById('slider-curr-val').textContent = `${state.current >= 0 ? '+' : ''}${state.current.toFixed(1)} A`;
+      document.getElementById('slider-soc-val').textContent = `${state.soc}%`;
+      document.getElementById('desk-power').textContent = `${m.powerKw.toFixed(2)} kW`;
+      document.getElementById('desk-volt').textContent = `${m.totalV.toFixed(1)} V`;
+
+      // Fault badge
+      const faultBadge = document.getElementById('fault-badge');
+      if (state.fault === 'none') {
+        faultBadge.textContent = '系统正常';
+        faultBadge.className = 'rounded-full bg-[#30D158]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#30D158]';
+      } else {
+        faultBadge.textContent = '触发保护告警';
+        faultBadge.className = 'rounded-full bg-[#FF453A]/20 px-2.5 py-0.5 text-[11px] font-medium text-[#FF453A]';
+      }
+
+      // BLE badge
+      document.getElementById('ble-dot').className = `h-2 w-2 rounded-full ${state.bleConnected ? 'bg-[#30D158]' : 'bg-zinc-500'}`;
+      document.getElementById('ble-text').textContent = state.bleConnected ? `${PACKS[state.packKey].name} 已连接` : '蓝牙已断开';
+
+      // Phone tab highlight
+      document.querySelectorAll('.phone-tab-btn').forEach(btn => {
+        const active = btn.dataset.phoneTab === state.phoneTab;
+        btn.classList.toggle('text-[#0A84FF]', active);
+        btn.classList.toggle('text-zinc-400', !active);
+      });
+
+      renderDynamicIsland();
+      renderFloatingPip();
+      renderPhoneTab();
+    }
+
+    // ==============================
+    // 7. Draggable PiP Floating Capsule
+    // ==============================
+    function setupDraggablePip() {
+      const pip = document.getElementById('floating-pip');
+      const frame = document.getElementById('phone-frame');
+      let dragging = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      pip.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('#pip-close')) return;
+        dragging = true;
+        pip.setPointerCapture(e.pointerId);
+        const rect = pip.getBoundingClientRect();
+        const fRect = frame.getBoundingClientRect();
+        origLeft = rect.left - fRect.left;
+        origTop = rect.top - fRect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        pip.style.right = 'auto';
+        pip.style.left = `${origLeft}px`;
+        pip.style.top = `${origTop}px`;
+      });
+
+      pip.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const fRect = frame.getBoundingClientRect();
+        const maxLeft = fRect.width - pip.offsetWidth - 12;
+        const maxTop = fRect.height - pip.offsetHeight - 80;
+        const nextLeft = Math.max(12, Math.min(maxLeft, origLeft + (e.clientX - startX)));
+        const nextTop = Math.max(48, Math.min(maxTop, origTop + (e.clientY - startY)));
+        pip.style.left = `${nextLeft}px`;
+        pip.style.top = `${nextTop}px`;
+      });
+
+      pip.addEventListener('pointerup', () => { dragging = false; });
+      pip.addEventListener('pointercancel', () => { dragging = false; });
+
+      document.getElementById('pip-close').addEventListener('click', () => {
+        state.showPip = false;
+        syncSwitches();
+        renderFloatingPip();
+      });
+    }
+
+    // ==============================
+    // 8. Live 1Hz Telemetry Loop
+    // ==============================
+    function startTelemetryLoop() {
+      if (tickTimer) clearInterval(tickTimer);
+      tickTimer = setInterval(() => {
+        if (state.jitter && state.bleConnected) {
+          const delta = state.baseCurrent !== 0 ? (Math.random() - 0.5) * 1.8 : 0;
+          state.current = Number((state.baseCurrent + delta).toFixed(1));
+          if (state.fault !== 'overtemp') {
+            const targetTemp = 32 + Math.min(28, Math.abs(state.current) * 0.28);
+            state.mosTemp += (targetTemp - state.mosTemp) * 0.08;
+          }
+        } else {
+          state.current = state.baseCurrent;
+        }
+        computeCellVoltages();
+        const m = getPackMetrics();
+
+        // Push to 30s history
+        const now = new Date();
+        const label = `${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        state.historyLabels.push(label);
+        state.historyPower.push(Number(m.powerKw.toFixed(2)));
+        state.historyVolt.push(Number(m.totalV.toFixed(1)));
+        if (state.historyLabels.length > 30) {
+          state.historyLabels.shift();
+          state.historyPower.shift();
+          state.historyVolt.shift();
+        }
+
+        if (desktopChartInstance) desktopChartInstance.update('none');
+        if (phoneChartInstance && state.phoneTab === 'charts') phoneChartInstance.update('none');
+
+        // Lightweight refresh without tearing down active phone chart
+        renderDynamicIsland();
+        renderFloatingPip();
+        if (state.phoneTab !== 'charts') {
+          renderPhoneTab();
+        }
+        document.getElementById('desk-power').textContent = `${m.powerKw.toFixed(2)} kW`;
+        document.getElementById('desk-volt').textContent = `${m.totalV.toFixed(1)} V`;
+        document.getElementById('nav-speed').textContent = m.speedKmh;
+      }, 1000);
+    }
+
+    // ==============================
+    // 9. Initialization & Listeners
+    // ==============================
+    window.addEventListener('DOMContentLoaded', () => {
+      computeCellVoltages();
+      const m = getPackMetrics();
+      for (let i = 29; i >= 0; i--) {
+        state.historyLabels.push(`-${i}s`);
+        state.historyPower.push(Number((m.powerKw + (Math.random() - 0.5) * 0.15).toFixed(2)));
+        state.historyVolt.push(Number(m.totalV.toFixed(1)));
+      }
+
+      initDesktopChart();
+      setupDraggablePip();
+
+      // Capsule mode buttons
+      document.querySelectorAll('.capsule-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setCapsuleMode(btn.dataset.capsuleMode));
+      });
+
+      // Phone tab buttons
+      document.querySelectorAll('.phone-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.phoneTab = btn.dataset.phoneTab;
+          updateUI();
+        });
+      });
+
+      // Background scene buttons
+      document.querySelectorAll('.bg-scene-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.bgScene = btn.dataset.bg;
+          updateUI();
+        });
+      });
+
+      // Presets
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+
+      // Fault buttons
+      document.querySelectorAll('.fault-btn').forEach(btn => {
+        btn.addEventListener('click', () => triggerFault(btn.dataset.fault));
+      });
+
+      // Sliders
+      document.getElementById('slider-curr').addEventListener('input', (e) => {
+        state.baseCurrent = parseFloat(e.target.value);
+        state.current = state.baseCurrent;
+        if (state.baseCurrent > 2 && state.capsuleMode !== 'charging') {
+          state.capsuleMode = 'charging';
+        } else if (state.baseCurrent < -1 && state.capsuleMode === 'charging') {
+          state.capsuleMode = 'driving';
+        }
+        computeCellVoltages();
+        updateUI();
+      });
+
+      document.getElementById('slider-soc').addEventListener('input', (e) => {
+        state.soc = parseInt(e.target.value, 10);
+        computeCellVoltages();
+        updateUI();
+      });
+
+      // Battery pack selector
+      document.getElementById('select-pack').addEventListener('change', (e) => {
+        state.packKey = e.target.value;
+        computeCellVoltages();
+        updateUI();
+        showPhoneToast(`已切换为 ${PACKS[state.packKey].name}`);
+      });
+
+      // BLE toggle
+      document.getElementById('btn-ble-toggle').addEventListener('click', () => {
+        state.bleConnected = !state.bleConnected;
+        updateUI();
+      });
+
+      // Theme toggle (Apple Dark <-> Light)
+      document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+        state.dark = !state.dark;
+        document.documentElement.classList.toggle('dark', state.dark);
+        document.body.className = state.dark
+          ? 'min-h-screen bg-[#0B0B0F] text-white transition-colors duration-300 selection:bg-blue-500/30'
+          : 'min-h-screen bg-[#F2F2F7] text-zinc-900 transition-colors duration-300 selection:bg-blue-500/20';
+        const icon = document.getElementById('theme-icon');
+        icon.setAttribute('data-lucide', state.dark ? 'moon' : 'sun');
+        lucide.createIcons();
+        updateUI();
+      });
+
+      // Studio switches
+      document.getElementById('toggle-pip').addEventListener('click', () => {
+        state.showPip = !state.showPip;
+        syncSwitches();
+        renderFloatingPip();
+      });
+      document.getElementById('toggle-jitter').addEventListener('click', () => {
+        state.jitter = !state.jitter;
+        syncSwitches();
+      });
+
+      syncSwitches();
+      updateUI();
+      startTelemetryLoop();
+      lucide.createIcons();
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
