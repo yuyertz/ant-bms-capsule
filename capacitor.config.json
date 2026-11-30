@@ -1,0 +1,15 @@
+{
+  "appId": "com.antbms.capsule",
+  "appName": "蚂蚁BMS胶囊",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2000,
+      "backgroundColor": "#000000",
+      "showSpinner": false
+    }
+  }
+}
